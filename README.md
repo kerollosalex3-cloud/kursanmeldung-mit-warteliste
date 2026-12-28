@@ -2,7 +2,13 @@
 
 Das n8n-Formular führt je nach Auswahl zur Anmeldung, Abmeldung oder Auswertung der Nachmittagskurse. Die Kursnummer entspricht der Zeilen-ID in `kurse`.
 
-Die Vorschau zeigt die Eingabeseiten und liest die Kursliste. Sie speichert noch keine Anmeldungen und erstellt keine Berichte.
+## Anmelden
+
+Name, Kursnummer und Klassenstufe eingeben. Ist ein Platz frei, bestätigt das Formular den Kurs und erhöht die Belegung um eins. Bei einem vollen Kurs zeigt es den Platz auf der Warteliste dieses Kurses an.
+
+Pro Name und Kurs ist nur ein aktiver Eintrag möglich. Groß- und Kleinschreibung und zusätzliche Leerzeichen spielen dabei keine Rolle. Nach einer Abmeldung ist eine erneute Anmeldung möglich.
+
+Abmeldung und Auswertung zeigen bisher nur die Eingabeseiten.
 
 ## Tabellen einrichten
 
@@ -21,4 +27,6 @@ Beide Data Tables gehören in dasselbe n8n-Projekt wie der Workflow.
 
 ## Formular öffnen
 
-`kursanmeldung.json` in n8n importieren, den Workflow veröffentlichen und die Production URL im Startknoten öffnen.
+`kursanmeldung.json` in n8n importieren, den Workflow veröffentlichen und die Production URL im Startknoten öffnen. Die Kursnummern stehen auf der zweiten Seite des Formulars.
+
+Die lokale Testinstanz läuft im regulären Modus mit `N8N_CONCURRENCY_PRODUCTION_LIMIT=1`. Das Lesen der Belegung und die beiden Schreibvorgänge sind getrennte Schritte. Auf einer eigenen Testinstanz sollten die Anmeldungen deshalb nacheinander verarbeitet werden.

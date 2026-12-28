@@ -199,20 +199,26 @@
               "fieldName": "kurs_id",
               "fieldType": "number",
               "requiredField": true
+            },
+            {
+              "fieldLabel": "Klassenstufe",
+              "fieldName": "klasse",
+              "fieldType": "number",
+              "requiredField": true
             }
           ]
         },
         "options": {
           "formTitle": "Zum Kurs anmelden",
           "formDescription": "={{ $('Kursnummern auflisten').first().json.kursliste }}",
-          "buttonLabel": "Weiter"
+          "buttonLabel": "Anmelden"
         }
       },
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
         1008,
-        -272
+        -576
       ],
       "id": "9d01eb82-2de9-46c0-ae6d-c40a9f9d6f55",
       "name": "Zum Kurs anmelden",
@@ -330,16 +336,16 @@
     },
     {
       "parameters": {
-        "content": "Für die Anmeldung werden Name und Kursnummer abgefragt.",
-        "height": 248,
-        "width": 320,
+        "content": "Wer noch nicht eingetragen ist, bekommt einen freien Kursplatz oder die nächste Nummer auf der Warteliste.",
+        "height": 304,
+        "width": 368,
         "color": 4
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         928,
-        -408
+        -720
       ],
       "id": "17b244d2-11ab-4a2c-9345-d78e3d4f296d",
       "name": "Hinweis zur Anmeldung"
@@ -375,6 +381,373 @@
       ],
       "id": "47c51bdd-4048-41f0-bab0-e88aaf836fcf",
       "name": "Hinweis zur Auswertung"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "kurse"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ Number.isSafeInteger($json.kurs_id) && $json.kurs_id > 0 ? $json.kurs_id : -1 }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        -576
+      ],
+      "id": "5ceef717-e426-4639-badf-ea3d4f092b5f",
+      "name": "Gewählten Kurs laden",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const { schueler, klasse } = $('Zum Kurs anmelden').first().json;\nconst kurs = $input.first().json;\nconst name = (schueler || '').trim().replace(/\\s+/g, ' ').normalize('NFC');\n\nif (!kurs.id) return [{ json: { fehler: 'Diesen Kurs gibt es nicht.' } }];\nif (!name) return [{ json: { fehler: 'Bitte gib deinen Namen ein.' } }];\nif (!Number.isSafeInteger(klasse) || klasse < 1) {\n  return [{ json: { fehler: 'Bitte gib eine gültige Klassenstufe ein.' } }];\n}\n\nreturn [{ json: { schueler: name, kurs_id: kurs.id, klasse } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1504,
+        -576
+      ],
+      "id": "43c00882-2c6e-4832-9a53-eb259c137b20",
+      "name": "Anmeldedaten prüfen"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8a86a36b-6b21-4d6c-bbdf-9c3b72b5f427",
+              "leftValue": "={{ !$json.fehler }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1728,
+        -576
+      ],
+      "id": "e3986a21-9dbc-45ea-9f59-00e44236eb80",
+      "name": "Angaben gültig?"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Anmeldung nicht möglich",
+        "completionMessage": "={{ $json.fehler }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1952,
+        -320
+      ],
+      "id": "de0eb217-7511-4d16-81e8-a3357bcfd570",
+      "name": "Eingabefehler anzeigen",
+      "webhookId": "969f2d0a-3eae-4a5e-98f2-b09d4b2f8d45"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "anmeldungen"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kurs_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.kurs_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1952,
+        -576
+      ],
+      "id": "040454a6-f93c-4df5-a5c8-3ba3ba29873a",
+      "name": "Anmeldungen zum Kurs laden",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const anmeldung = $('Anmeldedaten prüfen').first().json;\nconst kurs = $('Gewählten Kurs laden').first().json;\nconst aktiv = $input.all().map(item => item.json)\n  .filter(eintrag => ['angemeldet', 'warteliste'].includes(eintrag.status));\n\nif (aktiv.some(eintrag => eintrag.schueler.toLowerCase() === anmeldung.schueler.toLowerCase())) {\n  return [{ json: { fehler: 'Du bist für diesen Kurs schon angemeldet oder stehst auf der Warteliste.' } }];\n}\n\nif (kurs.belegt < kurs.max_plaetze) {\n  return [{ json: { ...anmeldung, status: 'angemeldet' } }];\n}\n\nconst platz = aktiv.filter(eintrag => eintrag.status === 'warteliste').length + 1;\nreturn [{ json: { ...anmeldung, status: 'warteliste', platz } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2176,
+        -576
+      ],
+      "id": "f0cb392c-3a28-436c-b4b6-e9894d2b4d0e",
+      "name": "Kurs- oder Warteplatz ermitteln"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4651d58e-2b4b-40d4-b934-0e56ca788d5c",
+              "leftValue": "={{ !$json.fehler }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        -576
+      ],
+      "id": "923f9f68-c2db-44f0-a2bf-41bd914d961c",
+      "name": "Neuer Eintrag möglich?"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Anmeldung abgelehnt",
+        "completionMessage": "={{ $json.fehler }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2624,
+        -320
+      ],
+      "id": "fe6c0350-64d5-49a5-96aa-b68a12799aee",
+      "name": "Ablehnung anzeigen",
+      "webhookId": "8633efd6-ee28-4b45-8631-f03155ebc064"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "anmeldungen"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "schueler": "={{ $json.schueler }}",
+            "kurs_id": "={{ $json.kurs_id }}",
+            "klasse": "={{ $json.klasse }}",
+            "status": "={{ $json.status }}"
+          },
+          "schema": [
+            {
+              "id": "schueler",
+              "displayName": "schueler",
+              "type": "string",
+              "display": true,
+              "required": false
+            },
+            {
+              "id": "kurs_id",
+              "displayName": "kurs_id",
+              "type": "number",
+              "display": true,
+              "required": false
+            },
+            {
+              "id": "klasse",
+              "displayName": "klasse",
+              "type": "number",
+              "display": true,
+              "required": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true,
+              "required": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2624,
+        -576
+      ],
+      "id": "6c72df02-b810-4661-99f7-2f889dbfbc9e",
+      "name": "Anmeldung speichern"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2677e2d1-1c63-4c32-b37b-99cb6628e16c",
+              "leftValue": "={{ $json.status === 'angemeldet' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2848,
+        -576
+      ],
+      "id": "0eadbc57-0ce8-4901-8b96-d09f26c89c95",
+      "name": "Kursplatz erhalten?"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "kurse"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.kurs_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "belegt": "={{ $('Gewählten Kurs laden').first().json.belegt + 1 }}"
+          },
+          "schema": [
+            {
+              "id": "belegt",
+              "displayName": "belegt",
+              "type": "number",
+              "display": true,
+              "required": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3072,
+        -576
+      ],
+      "id": "05fcf2c4-81c9-4f1d-b2a6-e54512f21ccb",
+      "name": "Belegung erhöhen"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Anmeldung erfolgreich",
+        "completionMessage": "=Du bist für den Kurs „{{ $json.name }}“ angemeldet.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        3296,
+        -576
+      ],
+      "id": "09971154-032f-4e81-828c-22a855b8077e",
+      "name": "Anmeldung bestätigen",
+      "webhookId": "e9109811-7a15-4fae-8a41-552432efa203"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Warteliste",
+        "completionMessage": "=Der Kurs „{{ $('Gewählten Kurs laden').first().json.name }}“ ist voll. Du stehst auf Platz {{ $('Kurs- oder Warteplatz ermitteln').first().json.platz }} der Warteliste.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        3072,
+        -320
+      ],
+      "id": "707c0d28-d34e-422e-babc-0215234335d8",
+      "name": "Warteplatz anzeigen",
+      "webhookId": "df512aca-939d-4df1-a0bb-f4b7b0c389b8"
     }
   ],
   "connections": {
@@ -447,7 +820,7 @@
       "main": [
         [
           {
-            "node": "Formularvorschau beenden",
+            "node": "Gewählten Kurs laden",
             "type": "main",
             "index": 0
           }
@@ -470,6 +843,126 @@
         [
           {
             "node": "Formularvorschau beenden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gewählten Kurs laden": {
+      "main": [
+        [
+          {
+            "node": "Anmeldedaten prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anmeldedaten prüfen": {
+      "main": [
+        [
+          {
+            "node": "Angaben gültig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Angaben gültig?": {
+      "main": [
+        [
+          {
+            "node": "Anmeldungen zum Kurs laden",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Eingabefehler anzeigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anmeldungen zum Kurs laden": {
+      "main": [
+        [
+          {
+            "node": "Kurs- oder Warteplatz ermitteln",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kurs- oder Warteplatz ermitteln": {
+      "main": [
+        [
+          {
+            "node": "Neuer Eintrag möglich?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neuer Eintrag möglich?": {
+      "main": [
+        [
+          {
+            "node": "Anmeldung speichern",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ablehnung anzeigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anmeldung speichern": {
+      "main": [
+        [
+          {
+            "node": "Kursplatz erhalten?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kursplatz erhalten?": {
+      "main": [
+        [
+          {
+            "node": "Belegung erhöhen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Warteplatz anzeigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Belegung erhöhen": {
+      "main": [
+        [
+          {
+            "node": "Anmeldung bestätigen",
             "type": "main",
             "index": 0
           }
