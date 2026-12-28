@@ -246,7 +246,7 @@
         "options": {
           "formTitle": "Vom Kurs abmelden",
           "formDescription": "={{ $('Kursnummern auflisten').first().json.kursliste }}",
-          "buttonLabel": "Weiter"
+          "buttonLabel": "Abmelden"
         }
       },
       "type": "n8n-nodes-base.form",
@@ -328,7 +328,7 @@
       "typeVersion": 2.6,
       "position": [
         1376,
-        32
+        336
       ],
       "id": "2c07dc2f-7a64-4815-bc34-cc6e02ffe884",
       "name": "Formularvorschau beenden",
@@ -352,9 +352,9 @@
     },
     {
       "parameters": {
-        "content": "Name und Kursnummer bestimmen, welche Anmeldung aufgehoben werden soll.",
-        "height": 248,
-        "width": 320,
+        "content": "Bei der Abmeldung von einem belegten Kursplatz rückt die erste Person auf der Warteliste dieses Kurses nach.",
+        "height": 288,
+        "width": 352,
         "color": 3
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -748,6 +748,412 @@
       "id": "707c0d28-d34e-422e-babc-0215234335d8",
       "name": "Warteplatz anzeigen",
       "webhookId": "df512aca-939d-4df1-a0bb-f4b7b0c389b8"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "kurse"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ Number.isSafeInteger($json.kurs_id) && $json.kurs_id > 0 ? $json.kurs_id : -1 }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        32
+      ],
+      "id": "797fb913-0ee7-44a8-a1c8-035cb3142734",
+      "name": "Kurs zur Abmeldung laden",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "anmeldungen"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kurs_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id ?? -1 }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1504,
+        32
+      ],
+      "id": "1373e19f-dc2b-4e12-80e3-6bc7248c2883",
+      "name": "Einträge zur Abmeldung laden",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const { schueler } = $('Vom Kurs abmelden').first().json;\nconst name = (schueler || '').trim().replace(/\\s+/g, ' ').normalize('NFC').toLowerCase();\nconst eintrag = $input.all().map(item => item.json).find(zeile =>\n  ['angemeldet', 'warteliste'].includes(zeile.status) && zeile.schueler.toLowerCase() === name\n);\n\nreturn [{ json: eintrag ?? {} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        32
+      ],
+      "id": "83007bf7-42e6-4367-909e-2671f2ee5ac7",
+      "name": "Aktive Anmeldung suchen"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "410db8fe-3f18-4a1d-839a-102ff3eb0471",
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1952,
+        32
+      ],
+      "id": "f4012868-c0ef-4334-b227-d307b9bee5af",
+      "name": "Anmeldung gefunden?"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Nichts gefunden",
+        "completionMessage": "Für diesen Namen und Kurs gibt es keine aktive Anmeldung.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2176,
+        256
+      ],
+      "id": "cba231c9-4f28-4fed-a5c9-ceb9c9a082e2",
+      "name": "Fehlende Anmeldung melden",
+      "webhookId": "8ecd5965-419f-4c61-a8b6-99f109b18062"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "anmeldungen"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "abgemeldet",
+            "abgemeldet_am": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true,
+              "required": false
+            },
+            {
+              "id": "abgemeldet_am",
+              "displayName": "abgemeldet_am",
+              "type": "dateTime",
+              "display": true,
+              "required": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2176,
+        32
+      ],
+      "id": "613375c0-8e81-4749-b189-e5009600156b",
+      "name": "Abmeldung speichern"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3487e4c1-b50e-4f9c-9cb0-a2728eed5b05",
+              "leftValue": "={{ $('Aktive Anmeldung suchen').first().json.status === 'warteliste' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        32
+      ],
+      "id": "29a68d05-c36b-4415-8ab1-7049d1379e11",
+      "name": "War es ein Warteplatz?"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Abgemeldet",
+        "completionMessage": "Du wurdest von der Warteliste entfernt.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2624,
+        -112
+      ],
+      "id": "c763ead3-d920-4615-bed2-b267ca8bb52b",
+      "name": "Austrag aus der Warteliste bestätigen",
+      "webhookId": "1aa45036-6230-489c-ba22-9f5850a61a11"
+    },
+    {
+      "parameters": {
+        "jsCode": "const wartende = $('Einträge zur Abmeldung laden').all()\n  .map(item => item.json)\n  .filter(eintrag => eintrag.status === 'warteliste');\n\nwartende.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id);\nreturn [{ json: wartende[0] ?? {} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2624,
+        112
+      ],
+      "id": "96cbcd1a-0d2c-4e72-9e7f-ff9ccbe2e807",
+      "name": "Ältesten Warteplatz finden"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ba455726-2823-4aeb-97de-cf1ff15de6bf",
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2848,
+        112
+      ],
+      "id": "85f12e9e-2697-4ffa-b1a7-f0509960d320",
+      "name": "Wartet jemand?"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "anmeldungen"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "angemeldet"
+          },
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "display": true,
+              "required": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3072,
+        16
+      ],
+      "id": "8a724034-5e00-456f-83fc-20d66b5cf1bd",
+      "name": "Kursplatz vergeben"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Abgemeldet",
+        "completionMessage": "=Du bist abgemeldet. {{ $json.schueler.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') }} ist für dich nachgerückt.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        3296,
+        16
+      ],
+      "id": "8ac6c694-66b1-4694-a8d1-8cc7e86069a5",
+      "name": "Nachrücken bestätigen",
+      "webhookId": "f0b9f790-bad8-430b-b4a4-3499cbef350e"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "kurse"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Kurs zur Abmeldung laden').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "belegt": "={{ Math.max(0, $('Kurs zur Abmeldung laden').first().json.belegt - 1) }}"
+          },
+          "schema": [
+            {
+              "id": "belegt",
+              "displayName": "belegt",
+              "type": "number",
+              "display": true,
+              "required": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3072,
+        256
+      ],
+      "id": "9cb5a007-e2a5-471c-9b3a-534eff5c2568",
+      "name": "Belegung verringern"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Abgemeldet",
+        "completionMessage": "Du bist abgemeldet. Dein Platz ist jetzt frei.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        3296,
+        256
+      ],
+      "id": "fb906df3-2c4c-4cca-bf5d-49f401244452",
+      "name": "Freien Platz bestätigen",
+      "webhookId": "bc82e6e6-f76d-480f-8bc1-6129c5816017"
     }
   ],
   "connections": {
@@ -831,7 +1237,7 @@
       "main": [
         [
           {
-            "node": "Formularvorschau beenden",
+            "node": "Kurs zur Abmeldung laden",
             "type": "main",
             "index": 0
           }
@@ -963,6 +1369,137 @@
         [
           {
             "node": "Anmeldung bestätigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kurs zur Abmeldung laden": {
+      "main": [
+        [
+          {
+            "node": "Einträge zur Abmeldung laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einträge zur Abmeldung laden": {
+      "main": [
+        [
+          {
+            "node": "Aktive Anmeldung suchen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aktive Anmeldung suchen": {
+      "main": [
+        [
+          {
+            "node": "Anmeldung gefunden?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anmeldung gefunden?": {
+      "main": [
+        [
+          {
+            "node": "Abmeldung speichern",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fehlende Anmeldung melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abmeldung speichern": {
+      "main": [
+        [
+          {
+            "node": "War es ein Warteplatz?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "War es ein Warteplatz?": {
+      "main": [
+        [
+          {
+            "node": "Austrag aus der Warteliste bestätigen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ältesten Warteplatz finden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ältesten Warteplatz finden": {
+      "main": [
+        [
+          {
+            "node": "Wartet jemand?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wartet jemand?": {
+      "main": [
+        [
+          {
+            "node": "Kursplatz vergeben",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Belegung verringern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kursplatz vergeben": {
+      "main": [
+        [
+          {
+            "node": "Nachrücken bestätigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Belegung verringern": {
+      "main": [
+        [
+          {
+            "node": "Freien Platz bestätigen",
             "type": "main",
             "index": 0
           }

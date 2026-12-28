@@ -8,7 +8,13 @@ Name, Kursnummer und Klassenstufe eingeben. Ist ein Platz frei, bestätigt das F
 
 Pro Name und Kurs ist nur ein aktiver Eintrag möglich. Groß- und Kleinschreibung und zusätzliche Leerzeichen spielen dabei keine Rolle. Nach einer Abmeldung ist eine erneute Anmeldung möglich.
 
-Abmeldung und Auswertung zeigen bisher nur die Eingabeseiten.
+## Abmelden
+
+Name und Kursnummer eingeben. Der Eintrag bleibt mit dem Status `abgemeldet` und dem Abmeldedatum erhalten. Wer nur auf der Warteliste stand, gibt keinen Kursplatz frei.
+
+Bei einem belegten Platz rückt die Person nach, die in diesem Kurs am längsten wartet. Bei gleicher Anmeldezeit entscheidet die kleinere Zeilen-ID. Die Bestätigung nennt die nachgerückte Person. Wartet niemand, sinkt die Belegung um eins.
+
+Die Auswertung zeigt bisher nur die Auswahl der Berichte.
 
 ## Tabellen einrichten
 
@@ -29,4 +35,4 @@ Beide Data Tables gehören in dasselbe n8n-Projekt wie der Workflow.
 
 `kursanmeldung.json` in n8n importieren, den Workflow veröffentlichen und die Production URL im Startknoten öffnen. Die Kursnummern stehen auf der zweiten Seite des Formulars.
 
-Die lokale Testinstanz läuft im regulären Modus mit `N8N_CONCURRENCY_PRODUCTION_LIMIT=1`. Das Lesen der Belegung und die beiden Schreibvorgänge sind getrennte Schritte. Auf einer eigenen Testinstanz sollten die Anmeldungen deshalb nacheinander verarbeitet werden.
+Die lokale Testinstanz läuft im regulären Modus mit `N8N_CONCURRENCY_PRODUCTION_LIMIT=1`. Da der Workflow die Tabellen in mehreren Schritten liest und aktualisiert, sollten An- und Abmeldungen nacheinander verarbeitet werden.
