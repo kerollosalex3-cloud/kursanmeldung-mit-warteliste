@@ -14,7 +14,12 @@ Name und Kursnummer eingeben. Der Eintrag bleibt mit dem Status `abgemeldet` und
 
 Bei einem belegten Platz rückt die Person nach, die in diesem Kurs am längsten wartet. Bei gleicher Anmeldezeit entscheidet die kleinere Zeilen-ID. Die Bestätigung nennt die nachgerückte Person. Wartet niemand, sinkt die Belegung um eins.
 
-Die Auswertung zeigt bisher nur die Auswahl der Berichte.
+## Auswertung
+
+- **Kursübersicht** zeigt für jeden Kurs die belegten Plätze, die Gesamtzahl der Plätze und die Auslastung, zum Beispiel `Robotik: 1/2 (50 %)`. Auch Kurse ohne Anmeldungen stehen in der Liste.
+- **Wartelisten** zeigt pro Kurs die Namen in der Reihenfolge der Anmeldung. Die erste Person rückt als Nächstes nach. Wenn niemand wartet, erscheint „Alle Wartelisten sind leer.“
+
+Die Berichte lesen die Daten beim Klick auf „Anzeigen“ und ändern keine Einträge.
 
 ## Tabellen einrichten
 

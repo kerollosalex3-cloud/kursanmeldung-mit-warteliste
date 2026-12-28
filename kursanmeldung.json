@@ -285,14 +285,14 @@
         "options": {
           "formTitle": "Auswertung wählen",
           "formDescription": "Wähle die gewünschte Ansicht.",
-          "buttonLabel": "Weiter"
+          "buttonLabel": "Anzeigen"
         }
       },
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
         1008,
-        336
+        592
       ],
       "id": "0cb2feea-28d1-48bc-bb47-c6a5c30d67af",
       "name": "Auswertung wählen",
@@ -310,7 +310,7 @@
       "typeVersion": 2.6,
       "position": [
         1008,
-        592
+        992
       ],
       "id": "c4c17844-5a89-4eef-a7cc-6f33026851f0",
       "name": "Ungültige Auswahl",
@@ -320,18 +320,18 @@
       "parameters": {
         "operation": "completion",
         "respondWith": "text",
-        "completionTitle": "Vorschau beendet",
-        "completionMessage": "Es wurden keine Anmeldungen geändert.",
+        "completionTitle": "={{ $('Auswertung wählen').first().json.bericht }}",
+        "completionMessage": "={{ $json.text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') }}",
         "options": {}
       },
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
-        1376,
-        336
+        2176,
+        592
       ],
       "id": "2c07dc2f-7a64-4815-bc34-cc6e02ffe884",
-      "name": "Formularvorschau beenden",
+      "name": "Bericht anzeigen",
       "webhookId": "01a8eff5-f0b3-4c73-9a88-a18964b1e392"
     },
     {
@@ -368,16 +368,16 @@
     },
     {
       "parameters": {
-        "content": "Hier wählt die Lehrkraft zwischen Kursübersicht und Wartelisten.",
-        "height": 248,
-        "width": 320,
+        "content": "Die Übersicht zeigt die Auslastung aller Kurse, die Wartelisten nennen pro Kurs die nächste Person zuerst.",
+        "height": 304,
+        "width": 352,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         928,
-        200
+        448
       ],
       "id": "47c51bdd-4048-41f0-bab0-e88aaf836fcf",
       "name": "Hinweis zur Auswertung"
@@ -1154,6 +1154,175 @@
       "id": "fb906df3-2c4c-4cca-bf5d-49f401244452",
       "name": "Freien Platz bestätigen",
       "webhookId": "bc82e6e6-f76d-480f-8bc1-6129c5816017"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "kurse"
+        },
+        "returnAll": true,
+        "orderBy": true,
+        "orderByColumn": "id",
+        "orderByDirection": "ASC"
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        592
+      ],
+      "id": "d5e5cdb8-7a75-492a-a33b-de6cd55a0cb4",
+      "name": "Kurse für Bericht laden",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "49b437be-89c7-4639-a2df-8883faa5afef",
+                    "leftValue": "={{ $('Auswertung wählen').first().json.bericht || '' }}",
+                    "rightValue": "Kursübersicht",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Kursübersicht"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c9377c92-f8ce-49c5-8b3a-f221175e2a2d",
+                    "leftValue": "={{ $('Auswertung wählen').first().json.bericht || '' }}",
+                    "rightValue": "Wartelisten",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Wartelisten"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Ungültig"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1504,
+        560
+      ],
+      "id": "abf9d147-fc6c-4b81-b32e-8c26a394c0a2",
+      "name": "Bericht auswählen",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const kurse = $('Kurse für Bericht laden').all().map(item => item.json).filter(kurs => kurs.id);\nconst zeilen = kurse.map(kurs => {\n  const prozent = kurs.max_plaetze > 0 ? 100 * kurs.belegt / kurs.max_plaetze : 0;\n  const anteil = prozent.toLocaleString('de-DE', { maximumFractionDigits: 1 });\n  return kurs.name + ': ' + kurs.belegt + '/' + kurs.max_plaetze + ' (' + anteil + ' %)';\n});\n\nreturn [{ json: { text: zeilen.join('\\n') || 'Keine Kurse vorhanden.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        496
+      ],
+      "id": "483627db-3ab2-4587-a77e-90afeb6aff14",
+      "name": "Auslastung berechnen"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "anmeldungen"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "warteliste"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1728,
+        704
+      ],
+      "id": "22f4f066-0459-49f4-a4fa-e5ef5dd48e08",
+      "name": "Wartende laden",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const kurse = $('Kurse für Bericht laden').all().map(item => item.json).filter(kurs => kurs.id);\nconst wartende = $input.all().map(item => item.json).filter(eintrag => eintrag.id);\nwartende.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id);\n\nconst zeilen = [];\nfor (const kurs of kurse) {\n  const namen = wartende.filter(eintrag => eintrag.kurs_id === kurs.id).map(eintrag => eintrag.schueler);\n  if (namen.length) zeilen.push(kurs.name + ': ' + namen.join(', '));\n}\n\nreturn [{ json: { text: zeilen.join('\\n') || 'Alle Wartelisten sind leer.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        704
+      ],
+      "id": "585c3c15-9695-4183-a17f-95f5f162d7bb",
+      "name": "Wartelisten nach Kurs ordnen"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Auswertung nicht möglich",
+        "completionMessage": "Bitte wähle einen Bericht aus der Liste.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1728,
+        928
+      ],
+      "id": "46d4a884-143f-4e97-b1c4-b8532b08cb89",
+      "name": "Unbekannten Bericht melden",
+      "webhookId": "33d75c98-f83b-410e-abfb-410dd40d78a4"
     }
   ],
   "connections": {
@@ -1248,7 +1417,7 @@
       "main": [
         [
           {
-            "node": "Formularvorschau beenden",
+            "node": "Kurse für Bericht laden",
             "type": "main",
             "index": 0
           }
@@ -1500,6 +1669,75 @@
         [
           {
             "node": "Freien Platz bestätigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kurse für Bericht laden": {
+      "main": [
+        [
+          {
+            "node": "Bericht auswählen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bericht auswählen": {
+      "main": [
+        [
+          {
+            "node": "Auslastung berechnen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wartende laden",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unbekannten Bericht melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auslastung berechnen": {
+      "main": [
+        [
+          {
+            "node": "Bericht anzeigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wartende laden": {
+      "main": [
+        [
+          {
+            "node": "Wartelisten nach Kurs ordnen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wartelisten nach Kurs ordnen": {
+      "main": [
+        [
+          {
+            "node": "Bericht anzeigen",
             "type": "main",
             "index": 0
           }
