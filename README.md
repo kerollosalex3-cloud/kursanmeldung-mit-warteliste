@@ -1,0 +1,1 @@
+# kursanmeldung-mit-warteliste
