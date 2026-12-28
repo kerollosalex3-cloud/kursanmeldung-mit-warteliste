@@ -1,0 +1,486 @@
+{
+  "name": "Kursanmeldung mit Warteliste",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Nachmittagskurse",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Was möchtest du tun?",
+              "fieldName": "aktion",
+              "fieldType": "radio",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Anmelden"
+                  },
+                  {
+                    "option": "Abmelden"
+                  },
+                  {
+                    "option": "Auswertung"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Weiter",
+          "path": "kursanmeldung"
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        80
+      ],
+      "id": "e3273653-454b-49a4-a709-95c5e0b9c47c",
+      "name": "Start",
+      "webhookId": "b557afa0-9a6f-4dad-a75f-3ca648dae38f"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "kurse"
+        },
+        "returnAll": true,
+        "orderBy": true,
+        "orderByColumn": "id",
+        "orderByDirection": "ASC"
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        80
+      ],
+      "id": "9745f1e8-7843-4e66-b020-58841bc1b59b",
+      "name": "Kurse laden",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b3e8a18e-78bd-4ba6-babd-b65b14ecd3e1",
+              "name": "kursliste",
+              "type": "string",
+              "value": "={{ $('Kurse laden').all().filter(k => k.json.id).map(k => k.json.id + ' – ' + k.json.name).join('\\n') || 'Keine Kurse vorhanden.' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        80
+      ],
+      "id": "86e8b24e-9615-415d-9f72-4a2b1d235d05",
+      "name": "Kursnummern auflisten",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6e41c7c9-d357-4e15-ab75-e5984f15ad38",
+                    "leftValue": "={{ $('Start').first().json.aktion || '' }}",
+                    "rightValue": "Anmelden",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Anmelden"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "bc94b415-8905-4d4e-9637-376635064826",
+                    "leftValue": "={{ $('Start').first().json.aktion || '' }}",
+                    "rightValue": "Abmelden",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Abmelden"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b20dda1b-0012-4dcd-a5d9-e31e7810fd7f",
+                    "leftValue": "={{ $('Start').first().json.aktion || '' }}",
+                    "rightValue": "Auswertung",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Auswertung"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Ungültig"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        48
+      ],
+      "id": "a3e42370-53bd-4d99-b321-5243dc2e40a5",
+      "name": "Aktion auswählen"
+    },
+    {
+      "parameters": {
+        "operation": "page",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "fieldName": "schueler",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Kursnummer",
+              "fieldName": "kurs_id",
+              "fieldType": "number",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Zum Kurs anmelden",
+          "formDescription": "={{ $('Kursnummern auflisten').first().json.kursliste }}",
+          "buttonLabel": "Weiter"
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1008,
+        -272
+      ],
+      "id": "9d01eb82-2de9-46c0-ae6d-c40a9f9d6f55",
+      "name": "Zum Kurs anmelden",
+      "webhookId": "74371a20-e797-4a1d-b1f1-2034fddda614"
+    },
+    {
+      "parameters": {
+        "operation": "page",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "fieldName": "schueler",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Kursnummer",
+              "fieldName": "kurs_id",
+              "fieldType": "number",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Vom Kurs abmelden",
+          "formDescription": "={{ $('Kursnummern auflisten').first().json.kursliste }}",
+          "buttonLabel": "Weiter"
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1008,
+        32
+      ],
+      "id": "4e38b9eb-3684-484e-9993-d026c6772baf",
+      "name": "Vom Kurs abmelden",
+      "webhookId": "7ed4895d-661e-48e3-973a-44d3a9017a15"
+    },
+    {
+      "parameters": {
+        "operation": "page",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Was möchtest du sehen?",
+              "fieldName": "bericht",
+              "fieldType": "radio",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Kursübersicht"
+                  },
+                  {
+                    "option": "Wartelisten"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Auswertung wählen",
+          "formDescription": "Wähle die gewünschte Ansicht.",
+          "buttonLabel": "Weiter"
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1008,
+        336
+      ],
+      "id": "0cb2feea-28d1-48bc-bb47-c6a5c30d67af",
+      "name": "Auswertung wählen",
+      "webhookId": "9109429d-49d7-4122-8ede-8268f2fce604"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Auswahl nicht möglich",
+        "completionMessage": "Bitte wähle Anmelden, Abmelden oder Auswertung.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1008,
+        592
+      ],
+      "id": "c4c17844-5a89-4eef-a7cc-6f33026851f0",
+      "name": "Ungültige Auswahl",
+      "webhookId": "74b9fa2c-6b06-443c-94dc-ee17630decba"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Vorschau beendet",
+        "completionMessage": "Es wurden keine Anmeldungen geändert.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1376,
+        32
+      ],
+      "id": "2c07dc2f-7a64-4815-bc34-cc6e02ffe884",
+      "name": "Formularvorschau beenden",
+      "webhookId": "01a8eff5-f0b3-4c73-9a88-a18964b1e392"
+    },
+    {
+      "parameters": {
+        "content": "Für die Anmeldung werden Name und Kursnummer abgefragt.",
+        "height": 248,
+        "width": 320,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        928,
+        -408
+      ],
+      "id": "17b244d2-11ab-4a2c-9345-d78e3d4f296d",
+      "name": "Hinweis zur Anmeldung"
+    },
+    {
+      "parameters": {
+        "content": "Name und Kursnummer bestimmen, welche Anmeldung aufgehoben werden soll.",
+        "height": 248,
+        "width": 320,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        928,
+        -104
+      ],
+      "id": "deaff312-b594-40eb-90c8-b0b7eef6625a",
+      "name": "Hinweis zur Abmeldung"
+    },
+    {
+      "parameters": {
+        "content": "Hier wählt die Lehrkraft zwischen Kursübersicht und Wartelisten.",
+        "height": 248,
+        "width": 320,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        928,
+        200
+      ],
+      "id": "47c51bdd-4048-41f0-bab0-e88aaf836fcf",
+      "name": "Hinweis zur Auswertung"
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Kurse laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kurse laden": {
+      "main": [
+        [
+          {
+            "node": "Kursnummern auflisten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kursnummern auflisten": {
+      "main": [
+        [
+          {
+            "node": "Aktion auswählen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aktion auswählen": {
+      "main": [
+        [
+          {
+            "node": "Zum Kurs anmelden",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Vom Kurs abmelden",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Auswertung wählen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ungültige Auswahl",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zum Kurs anmelden": {
+      "main": [
+        [
+          {
+            "node": "Formularvorschau beenden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vom Kurs abmelden": {
+      "main": [
+        [
+          {
+            "node": "Formularvorschau beenden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auswertung wählen": {
+      "main": [
+        [
+          {
+            "node": "Formularvorschau beenden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "id": "KursFormular2026"
+}
