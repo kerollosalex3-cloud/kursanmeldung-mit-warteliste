@@ -2,6 +2,8 @@
 
 Über das n8n-Formular können Schüler ihre Nachmittagskurse verwalten. Lehrkräfte können die Belegung einsehen und Kurse anlegen. Die Kursnummer entspricht der Zeilen-ID in `kurse`.
 
+[Workflow herunterladen](kursanmeldung.json) · [Checkliste und Testergebnisse](Checkliste.md)
+
 ## Anmelden
 
 Name, Kursnummer und Klassenstufe eingeben. Ist ein Platz frei, bestätigt das Formular den Kurs und erhöht die Belegung um eins. Bei einem vollen Kurs zeigt es den Platz auf der Warteliste dieses Kurses an.
@@ -45,7 +47,7 @@ Beide Data Tables gehören in dasselbe n8n-Projekt wie der Workflow.
 
 ## Workflow einrichten
 
-1. `kursanmeldung.json` ins Projekt mit den beiden Tabellen importieren.
+1. [kursanmeldung.json](kursanmeldung.json) herunterladen und in das Projekt mit den beiden Tabellen importieren. Der Export ist inaktiv und wurde mit n8n 2.50.20 getestet.
 2. Für **Kurs anlegen** ein eigenes Testpasswort einrichten. Solange das rechte Vergleichsfeld im Knoten **Passwort prüfen** leer ist, bleibt diese Funktion gesperrt. Alle anderen Funktionen sind direkt nutzbar.
 3. Den Workflow veröffentlichen und die Production URL im Startknoten öffnen.
 
