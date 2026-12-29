@@ -1,12 +1,14 @@
 # Kursanmeldung mit Warteliste
 
-Das n8n-Formular führt je nach Auswahl zur Anmeldung, Abmeldung oder Auswertung der Nachmittagskurse. Die Kursnummer entspricht der Zeilen-ID in `kurse`.
+Über das n8n-Formular können Schüler ihre Nachmittagskurse verwalten. Lehrkräfte können die Belegung einsehen und Kurse anlegen. Die Kursnummer entspricht der Zeilen-ID in `kurse`.
 
 ## Anmelden
 
 Name, Kursnummer und Klassenstufe eingeben. Ist ein Platz frei, bestätigt das Formular den Kurs und erhöht die Belegung um eins. Bei einem vollen Kurs zeigt es den Platz auf der Warteliste dieses Kurses an.
 
 Pro Name und Kurs ist nur ein aktiver Eintrag möglich. Groß- und Kleinschreibung und zusätzliche Leerzeichen spielen dabei keine Rolle. Nach einer Abmeldung ist eine erneute Anmeldung möglich.
+
+Der Kurs muss aktiv sein und zur Klassenstufe passen. Anmeldungen sind bis einschließlich zum Anmeldeschluss möglich. Es gilt die Ortszeit in Berlin. Pro Person sind höchstens zwei Kurse erlaubt, Warteplätze zählen mit.
 
 ## Abmelden
 
@@ -18,8 +20,13 @@ Bei einem belegten Platz rückt die Person nach, die in diesem Kurs am längsten
 
 - **Kursübersicht** zeigt für jeden Kurs die belegten Plätze, die Gesamtzahl der Plätze und die Auslastung, zum Beispiel `Robotik: 1/2 (50 %)`. Auch Kurse ohne Anmeldungen stehen in der Liste.
 - **Wartelisten** zeigt pro Kurs die Namen in der Reihenfolge der Anmeldung. Die erste Person rückt als Nächstes nach. Wenn niemand wartet, erscheint „Alle Wartelisten sind leer.“
+- **Meine Kurse** fragt nach dem Namen und zeigt alle aktuellen Kurse dieser Person mit dem Status `angemeldet` oder `warteliste`.
 
-Die Berichte lesen die Daten beim Klick auf „Anzeigen“ und ändern keine Einträge.
+Die Berichte ändern keine Einträge.
+
+## Kurs anlegen
+
+Nach der Passwortprüfung prüft das Formular alle Kursdaten und zeigt Fehler gemeinsam an. Die Platzzahl muss positiv sein, die erste Klassenstufe darf die letzte nicht überschreiten und der Anmeldeschluss darf nicht in der Vergangenheit liegen. Ein neuer Kurs ist aktiv, hat noch keine belegten Plätze und erhält automatisch eine Kursnummer.
 
 ## Tabellen einrichten
 
@@ -36,8 +43,20 @@ Beide Data Tables gehören in dasselbe n8n-Projekt wie der Workflow.
 | `klasse` | Number | Klassenstufe |
 | `abgemeldet_am` | Date | Bleibt bis zur Abmeldung leer |
 
-## Formular öffnen
+## Workflow einrichten
 
-`kursanmeldung.json` in n8n importieren, den Workflow veröffentlichen und die Production URL im Startknoten öffnen. Die Kursnummern stehen auf der zweiten Seite des Formulars.
+1. `kursanmeldung.json` ins Projekt mit den beiden Tabellen importieren.
+2. Für **Kurs anlegen** ein eigenes Testpasswort einrichten. Solange das rechte Vergleichsfeld im Knoten **Passwort prüfen** leer ist, bleibt diese Funktion gesperrt. Alle anderen Funktionen sind direkt nutzbar.
+3. Den Workflow veröffentlichen und die Production URL im Startknoten öffnen.
+
+Mit Node.js lässt sich lokal ein zufälliges Testpasswort mit Prüfwert erzeugen.
+
+```sh
+node -e "const c = require('node:crypto'); const p = c.randomBytes(24).toString('base64url'); console.log(p); console.log(c.createHash('sha256').update(p).digest('hex'))"
+```
+
+Die erste Zeile ist das Testpasswort für das Formular. Nur die zweite Zeile (SHA-256-Prüfwert) in das rechte Vergleichsfeld von **Passwort prüfen** eintragen. Beide Werte lokal behalten und vor einem öffentlichen Export das Feld wieder leeren.
+
+Für diese Übung erfundene Namen und ein eigenes Testpasswort verwenden. Bei mehrseitigen Formularen speichert n8n Eingaben zwischen den Seiten vorübergehend. Der Workflow ist für den Betrieb ohne gespeicherten Ausführungsverlauf eingerichtet.
 
 Die lokale Testinstanz läuft im regulären Modus mit `N8N_CONCURRENCY_PRODUCTION_LIMIT=1`. Da der Workflow die Tabellen in mehreren Schritten liest und aktualisiert, sollten An- und Abmeldungen nacheinander verarbeitet werden.

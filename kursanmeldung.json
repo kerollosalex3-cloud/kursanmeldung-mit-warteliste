@@ -20,6 +20,9 @@
                   },
                   {
                     "option": "Auswertung"
+                  },
+                  {
+                    "option": "Kurs anlegen"
                   }
                 ]
               },
@@ -74,7 +77,7 @@
               "id": "b3e8a18e-78bd-4ba6-babd-b65b14ecd3e1",
               "name": "kursliste",
               "type": "string",
-              "value": "={{ $('Kurse laden').all().filter(k => k.json.id).map(k => k.json.id + ' – ' + k.json.name).join('\\n') || 'Keine Kurse vorhanden.' }}"
+              "value": "={{ $('Kurse laden').all().filter(k => k.json.id).map(k => k.json.id + ' – ' + k.json.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')).join('\\n') || 'Keine Kurse vorhanden.' }}"
             }
           ]
         },
@@ -166,6 +169,30 @@
               },
               "renameOutput": true,
               "outputKey": "Auswertung"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b1ca5adf-cc56-4b6d-888b-b67bc44081de",
+                    "leftValue": "={{ $('Start').first().json.aktion || '' }}",
+                    "rightValue": "Kurs anlegen",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Kurs anlegen"
             }
           ]
         },
@@ -275,6 +302,9 @@
                   },
                   {
                     "option": "Wartelisten"
+                  },
+                  {
+                    "option": "Meine Kurse"
                   }
                 ]
               },
@@ -303,14 +333,14 @@
         "operation": "completion",
         "respondWith": "text",
         "completionTitle": "Auswahl nicht möglich",
-        "completionMessage": "Bitte wähle Anmelden, Abmelden oder Auswertung.",
+        "completionMessage": "Bitte wähle eine Aktion aus der Liste.",
         "options": {}
       },
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
         1008,
-        992
+        1824
       ],
       "id": "c4c17844-5a89-4eef-a7cc-6f33026851f0",
       "name": "Ungültige Auswahl",
@@ -327,8 +357,8 @@
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
-        2176,
-        592
+        2656,
+        688
       ],
       "id": "2c07dc2f-7a64-4815-bc34-cc6e02ffe884",
       "name": "Bericht anzeigen",
@@ -336,7 +366,7 @@
     },
     {
       "parameters": {
-        "content": "Wer noch nicht eingetragen ist, bekommt einen freien Kursplatz oder die nächste Nummer auf der Warteliste.",
+        "content": "Wer die Kursregeln erfüllt und noch keine zwei Kurse belegt hat, bekommt einen Kurs- oder Warteplatz.",
         "height": 304,
         "width": 368,
         "color": 4
@@ -368,7 +398,7 @@
     },
     {
       "parameters": {
-        "content": "Die Übersicht zeigt die Auslastung aller Kurse, die Wartelisten nennen pro Kurs die nächste Person zuerst.",
+        "content": "Hier lassen sich die Auslastung, die Wartelisten oder die eigenen Kurse mit dem jeweiligen Status anzeigen.",
         "height": 304,
         "width": 352,
         "color": 5
@@ -416,7 +446,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const { schueler, klasse } = $('Zum Kurs anmelden').first().json;\nconst kurs = $input.first().json;\nconst name = (schueler || '').trim().replace(/\\s+/g, ' ').normalize('NFC');\n\nif (!kurs.id) return [{ json: { fehler: 'Diesen Kurs gibt es nicht.' } }];\nif (!name) return [{ json: { fehler: 'Bitte gib deinen Namen ein.' } }];\nif (!Number.isSafeInteger(klasse) || klasse < 1) {\n  return [{ json: { fehler: 'Bitte gib eine gültige Klassenstufe ein.' } }];\n}\n\nreturn [{ json: { schueler: name, kurs_id: kurs.id, klasse } }];"
+        "jsCode": "const { schueler, klasse } = $('Zum Kurs anmelden').first().json;\nconst kurs = $input.first().json;\nconst name = (schueler || '').trim().replace(/\\s+/g, ' ').normalize('NFC');\nconst ablehnen = fehler => [{ json: { fehler } }];\n\nif (!kurs.id) return ablehnen('Diesen Kurs gibt es nicht.');\nif (!name) return ablehnen('Bitte gib deinen Namen ein.');\nif (!Number.isSafeInteger(klasse) || klasse < 1) return ablehnen('Bitte gib eine gültige Klassenstufe ein.');\nif (!kurs.aktiv) return ablehnen('Dieser Kurs ist nicht aktiv.');\nif (klasse < kurs.min_klasse || klasse > kurs.max_klasse) {\n  return ablehnen('Der Kurs ist nur für Klasse ' + kurs.min_klasse + ' bis ' + kurs.max_klasse + '.');\n}\n\nconst frist = DateTime.fromISO(kurs.anmeldeschluss || '', { zone: 'Europe/Berlin' });\nif (!frist.isValid) return ablehnen('Für diesen Kurs fehlt ein gültiger Anmeldeschluss.');\nif (frist.toISODate() < $now.setZone('Europe/Berlin').toISODate()) return ablehnen('Der Anmeldeschluss ist vorbei.');\n\nreturn [{ json: { schueler: name, kurs_id: kurs.id, klasse } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -492,9 +522,9 @@
         "filters": {
           "conditions": [
             {
-              "keyName": "kurs_id",
-              "condition": "eq",
-              "keyValue": "={{ $json.kurs_id }}"
+              "keyName": "status",
+              "condition": "neq",
+              "keyValue": "abgemeldet"
             }
           ]
         },
@@ -507,17 +537,17 @@
         -576
       ],
       "id": "040454a6-f93c-4df5-a5c8-3ba3ba29873a",
-      "name": "Anmeldungen zum Kurs laden",
+      "name": "Aktive Anmeldungen laden",
       "alwaysOutputData": true
     },
     {
       "parameters": {
-        "jsCode": "const anmeldung = $('Anmeldedaten prüfen').first().json;\nconst kurs = $('Gewählten Kurs laden').first().json;\nconst aktiv = $input.all().map(item => item.json)\n  .filter(eintrag => ['angemeldet', 'warteliste'].includes(eintrag.status));\n\nif (aktiv.some(eintrag => eintrag.schueler.toLowerCase() === anmeldung.schueler.toLowerCase())) {\n  return [{ json: { fehler: 'Du bist für diesen Kurs schon angemeldet oder stehst auf der Warteliste.' } }];\n}\n\nif (kurs.belegt < kurs.max_plaetze) {\n  return [{ json: { ...anmeldung, status: 'angemeldet' } }];\n}\n\nconst platz = aktiv.filter(eintrag => eintrag.status === 'warteliste').length + 1;\nreturn [{ json: { ...anmeldung, status: 'warteliste', platz } }];"
+        "jsCode": "const anmeldung = $input.first().json;\nconst kurs = $('Gewählten Kurs laden').first().json;\nif (kurs.belegt < kurs.max_plaetze) {\n  return [{ json: { ...anmeldung, status: 'angemeldet' } }];\n}\n\nconst wartende = $('Aktive Anmeldungen laden').all().filter(({ json }) =>\n  json.kurs_id === kurs.id && json.status === 'warteliste'\n);\nreturn [{ json: { ...anmeldung, status: 'warteliste', platz: wartende.length + 1 } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2176,
+        2624,
         -576
       ],
       "id": "f0cb392c-3a28-436c-b4b6-e9894d2b4d0e",
@@ -628,7 +658,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        2624,
+        2848,
         -576
       ],
       "id": "6c72df02-b810-4661-99f7-2f889dbfbc9e",
@@ -662,7 +692,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2848,
+        3072,
         -576
       ],
       "id": "0eadbc57-0ce8-4901-8b96-d09f26c89c95",
@@ -707,7 +737,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        3072,
+        3296,
         -576
       ],
       "id": "05fcf2c4-81c9-4f1d-b2a6-e54512f21ccb",
@@ -718,13 +748,13 @@
         "operation": "completion",
         "respondWith": "text",
         "completionTitle": "Anmeldung erfolgreich",
-        "completionMessage": "=Du bist für den Kurs „{{ $json.name }}“ angemeldet.",
+        "completionMessage": "=Du bist für den Kurs „{{ $json.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') }}“ angemeldet.",
         "options": {}
       },
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
-        3296,
+        3520,
         -576
       ],
       "id": "09971154-032f-4e81-828c-22a855b8077e",
@@ -736,13 +766,13 @@
         "operation": "completion",
         "respondWith": "text",
         "completionTitle": "Warteliste",
-        "completionMessage": "=Der Kurs „{{ $('Gewählten Kurs laden').first().json.name }}“ ist voll. Du stehst auf Platz {{ $('Kurs- oder Warteplatz ermitteln').first().json.platz }} der Warteliste.",
+        "completionMessage": "=Der Kurs „{{ $('Gewählten Kurs laden').first().json.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') }}“ ist voll. Du stehst auf Platz {{ $('Kurs- oder Warteplatz ermitteln').first().json.platz }} der Warteliste.",
         "options": {}
       },
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
-        3072,
+        3296,
         -320
       ],
       "id": "707c0d28-d34e-422e-babc-0215234335d8",
@@ -1231,6 +1261,30 @@
               },
               "renameOutput": true,
               "outputKey": "Wartelisten"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "150b2328-f22f-42bc-a47e-708d4bb03dbd",
+                    "leftValue": "={{ $('Auswertung wählen').first().json.bericht || '' }}",
+                    "rightValue": "Meine Kurse",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Meine Kurse"
             }
           ]
         },
@@ -1318,11 +1372,360 @@
       "typeVersion": 2.6,
       "position": [
         1728,
-        928
+        1152
       ],
       "id": "46d4a884-143f-4e97-b1c4-b8532b08cb89",
       "name": "Unbekannten Bericht melden",
       "webhookId": "33d75c98-f83b-410e-abfb-410dd40d78a4"
+    },
+    {
+      "parameters": {
+        "operation": "page",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Passwort",
+              "fieldName": "passwort",
+              "fieldType": "password",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Kursname",
+              "fieldName": "name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Leitung",
+              "fieldName": "leitung",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Klassenstufe von",
+              "fieldName": "min_klasse",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Klassenstufe bis",
+              "fieldName": "max_klasse",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Anzahl der Plätze",
+              "fieldName": "max_plaetze",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Anmeldeschluss",
+              "fieldName": "anmeldeschluss",
+              "fieldType": "date",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Kurs anlegen",
+          "buttonLabel": "Kurs anlegen"
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1008,
+        1456
+      ],
+      "id": "a5bf4f72-1f3f-4913-b58f-0f9fd503808a",
+      "name": "Kursdaten eingeben",
+      "webhookId": "a1fd49be-aae9-4ff6-add9-87286301058e"
+    },
+    {
+      "parameters": {
+        "content": "Lehrkräfte geben das Passwort und die Kursdaten ein, um einen Kurs mit freien Plätzen anzulegen.",
+        "height": 304,
+        "width": 352,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        928,
+        1312
+      ],
+      "id": "cdb3966b-df79-420f-8c32-2b010fc3dfb3",
+      "name": "Hinweis zum Anlegen"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cb4adbd8-ed35-4205-b14b-27ca8d14a0c7",
+              "leftValue": "={{ ($json.passwort || '').hash('sha256') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        1456
+      ],
+      "id": "fd487d20-5b10-4d9e-9acb-6573698a8aa4",
+      "name": "Passwort prüfen",
+      "notes": "Vor dem Veröffentlichen rechts den SHA-256-Prüfwert des lokalen Testpassworts eintragen."
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Kein Zugriff",
+        "completionMessage": "Das Passwort ist falsch.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1504,
+        1712
+      ],
+      "id": "db7a0d90-00f9-4b36-88ae-63a13297469e",
+      "name": "Zugriff verweigern",
+      "webhookId": "c0555ada-c63a-4a3e-adb2-8bb8c0d32b82"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { name, leitung, min_klasse, max_klasse, max_plaetze, anmeldeschluss } = $input.first().json;\nconst frist = DateTime.fromISO(anmeldeschluss || '', { zone: 'Europe/Berlin' });\nconst positiv = zahl => Number.isSafeInteger(zahl) && zahl > 0;\nconst fehler = [];\n\nif (!name?.trim()) fehler.push('Bitte gib einen Kursnamen ein.');\nif (!leitung?.trim()) fehler.push('Bitte gib eine Kursleitung ein.');\nif (!positiv(max_plaetze)) fehler.push('Die Platzzahl muss eine positive ganze Zahl sein.');\nif (!positiv(min_klasse) || !positiv(max_klasse)) {\n  fehler.push('Beide Klassenstufen müssen positive ganze Zahlen sein.');\n} else if (min_klasse > max_klasse) {\n  fehler.push('Die Mindestklasse darf nicht über der Höchstklasse liegen.');\n}\nif (!frist.isValid || frist.toISODate() !== anmeldeschluss) {\n  fehler.push('Bitte gib ein gültiges Datum für den Anmeldeschluss ein.');\n} else if (anmeldeschluss < $now.setZone('Europe/Berlin').toISODate()) {\n  fehler.push('Der Anmeldeschluss liegt in der Vergangenheit.');\n}\n\nif (fehler.length) return [{ json: { fehler: fehler.join('\\n') } }];\nreturn [{ json: { name: name.trim(), leitung: leitung.trim(), min_klasse, max_klasse,\n  max_plaetze, anmeldeschluss: frist.toISO(), belegt: 0, aktiv: true } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1504,
+        1456
+      ],
+      "id": "1e961ed6-7444-409e-b8fb-a071680a6242",
+      "name": "Kursdaten prüfen"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bb8ed24f-0cb2-486c-b574-459613be05e8",
+              "leftValue": "={{ !$json.fehler }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1728,
+        1456
+      ],
+      "id": "959f98f5-24a2-492a-b335-271c294a2329",
+      "name": "Kursdaten gültig?"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Kurs nicht angelegt",
+        "completionMessage": "={{ $json.fehler }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1952,
+        1712
+      ],
+      "id": "6be9835e-8d66-4fd4-9356-a3d9b9d1c5f7",
+      "name": "Kursfehler anzeigen",
+      "webhookId": "263eb6e6-d80d-4e78-bcc6-dd3589e6ce5e"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "kurse"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1952,
+        1456
+      ],
+      "id": "e9215a86-9d3e-434d-8fc1-342fa5199ee2",
+      "name": "Kurs speichern"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Kurs angelegt",
+        "completionMessage": "=Der Kurs „{{ $json.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') }}“ hat die Kursnummer {{ $json.id }}.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2176,
+        1456
+      ],
+      "id": "e7316ea7-99c7-48de-b07d-2f8878a231e4",
+      "name": "Kursnummer anzeigen",
+      "webhookId": "94453cc7-2c5d-4f03-a643-3078feffa21f"
+    },
+    {
+      "parameters": {
+        "jsCode": "const anmeldung = $('Anmeldedaten prüfen').first().json;\nconst name = anmeldung.schueler.toLowerCase();\nconst eigene = $input.all().map(item => item.json).filter(eintrag => eintrag.schueler?.toLowerCase() === name);\n\nif (eigene.some(eintrag => eintrag.kurs_id === anmeldung.kurs_id)) {\n  return [{ json: { fehler: 'Du bist für diesen Kurs schon angemeldet oder stehst auf der Warteliste.' } }];\n}\nif (eigene.length >= 2) {\n  return [{ json: { fehler: 'Du hast schon 2 Kurse (inkl. Warteliste). Mehr geht nicht.' } }];\n}\nreturn [{ json: anmeldung }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2176,
+        -576
+      ],
+      "id": "ea633098-bd22-4916-963a-a7df5dae2b5c",
+      "name": "Doppelanmeldung und Kurslimit prüfen"
+    },
+    {
+      "parameters": {
+        "operation": "page",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "fieldName": "schueler",
+              "fieldType": "text",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Meine Kurse",
+          "buttonLabel": "Anzeigen"
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1728,
+        928
+      ],
+      "id": "26c265d3-4d57-4721-b5e1-f30a02b5f6c6",
+      "name": "Namen eingeben",
+      "webhookId": "459572f7-a70a-4f6a-86fb-b19e9e8546e9"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "kurse"
+        },
+        "returnAll": true,
+        "orderBy": true,
+        "orderByColumn": "id",
+        "orderByDirection": "ASC"
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1952,
+        928
+      ],
+      "id": "d079beb8-6f30-4f5b-b67e-5b566ab50fb7",
+      "name": "Kursnamen abrufen",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "anmeldungen"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "neq",
+              "keyValue": "abgemeldet"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2176,
+        928
+      ],
+      "id": "a419edad-0694-4080-a325-e59ecccba669",
+      "name": "Anmeldungen für die Kursliste laden",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const { schueler } = $('Namen eingeben').first().json;\nconst name = (schueler || '').trim().replace(/\\s+/g, ' ').normalize('NFC').toLowerCase();\nconst kurse = $('Kursnamen abrufen').all().map(item => item.json);\nconst eigene = $input.all().map(item => item.json).filter(eintrag => eintrag.schueler?.toLowerCase() === name);\n\nconst zeilen = [];\nfor (const kurs of kurse) {\n  const eintrag = eigene.find(zeile => zeile.kurs_id === kurs.id);\n  if (eintrag) zeilen.push(kurs.name + ': ' + eintrag.status);\n}\n\nreturn [{ json: { text: zeilen.join('\\n') || 'Du hast keine aktiven Anmeldungen.' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        928
+      ],
+      "id": "aab35ff0-b622-48f6-88a0-7727a15093b9",
+      "name": "Eigene Kurse auflisten"
     }
   ],
   "connections": {
@@ -1378,6 +1781,13 @@
         [
           {
             "node": "Auswertung wählen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Kursdaten eingeben",
             "type": "main",
             "index": 0
           }
@@ -1450,7 +1860,7 @@
       "main": [
         [
           {
-            "node": "Anmeldungen zum Kurs laden",
+            "node": "Aktive Anmeldungen laden",
             "type": "main",
             "index": 0
           }
@@ -1464,22 +1874,11 @@
         ]
       ]
     },
-    "Anmeldungen zum Kurs laden": {
-      "main": [
-        [
-          {
-            "node": "Kurs- oder Warteplatz ermitteln",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Kurs- oder Warteplatz ermitteln": {
       "main": [
         [
           {
-            "node": "Neuer Eintrag möglich?",
+            "node": "Anmeldung speichern",
             "type": "main",
             "index": 0
           }
@@ -1490,7 +1889,7 @@
       "main": [
         [
           {
-            "node": "Anmeldung speichern",
+            "node": "Kurs- oder Warteplatz ermitteln",
             "type": "main",
             "index": 0
           }
@@ -1704,6 +2103,13 @@
         ],
         [
           {
+            "node": "Namen eingeben",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Unbekannten Bericht melden",
             "type": "main",
             "index": 0
@@ -1743,12 +2149,151 @@
           }
         ]
       ]
+    },
+    "Kursdaten eingeben": {
+      "main": [
+        [
+          {
+            "node": "Passwort prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Passwort prüfen": {
+      "main": [
+        [
+          {
+            "node": "Kursdaten prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Zugriff verweigern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kursdaten prüfen": {
+      "main": [
+        [
+          {
+            "node": "Kursdaten gültig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kursdaten gültig?": {
+      "main": [
+        [
+          {
+            "node": "Kurs speichern",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Kursfehler anzeigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kurs speichern": {
+      "main": [
+        [
+          {
+            "node": "Kursnummer anzeigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aktive Anmeldungen laden": {
+      "main": [
+        [
+          {
+            "node": "Doppelanmeldung und Kurslimit prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doppelanmeldung und Kurslimit prüfen": {
+      "main": [
+        [
+          {
+            "node": "Neuer Eintrag möglich?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Namen eingeben": {
+      "main": [
+        [
+          {
+            "node": "Kursnamen abrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kursnamen abrufen": {
+      "main": [
+        [
+          {
+            "node": "Anmeldungen für die Kursliste laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anmeldungen für die Kursliste laden": {
+      "main": [
+        [
+          {
+            "node": "Eigene Kurse auflisten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eigene Kurse auflisten": {
+      "main": [
+        [
+          {
+            "node": "Bericht anzeigen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Europe/Berlin"
+    "timezone": "Europe/Berlin",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
   },
   "id": "KursFormular2026"
 }
